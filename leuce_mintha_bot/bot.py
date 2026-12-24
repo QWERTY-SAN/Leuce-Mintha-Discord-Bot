@@ -217,7 +217,7 @@ class LeuceMinthaCommands(commands.Cog):
         await self.bot.handle_message_chat(ctx.message, prompt, mode)
 
     @commands.command(name="duo", aliases=("chat", "ask"))
-    async def hades_command(self, ctx: commands.Context, *, prompt: str | None = None) -> None:
+    async def duo_command(self, ctx: commands.Context, *, prompt: str | None = None) -> None:
         if not prompt or not prompt.strip():
             await ctx.reply(f"Usage: `{BOT_PREFIX}duo <message>`", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
             return
@@ -239,7 +239,7 @@ class LeuceMinthaCommands(commands.Cog):
 
     @commands.command(name="reset", aliases=("forget", "clear"))
     async def reset_command(self, ctx: commands.Context) -> None:
-        self.bot.memory.clear((ctx.author.id, ctx.channel.id))
+        await self.bot.memory.clear((ctx.author.id, ctx.channel.id))
         await ctx.reply("Conversation memory cleared for this chat.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
 
     @commands.command(name="memory")
@@ -258,7 +258,7 @@ class LeuceMinthaCommands(commands.Cog):
     @commands.command(name="status")
     async def status_command(self, ctx: commands.Context) -> None:
         await ctx.reply(
-            f"**Leuce & Mintha**\nModel: `{GEMINI_MODEL}`\nGuilds: `{len(self.bot.guilds)}`\nActive conversations: `{self.bot.memory.conversation_count()}`\nRequests: `{self.bot.chat.active_requests}/{MAX_CONCURRENT_REQUESTS}` active, `{self.bot.chat.total_requests}` total\nFailed requests: `{self.bot.chat.failed_requests}`\nPresence: `Online`",
+            f"**Leuce & Mintha**\nPrimary: `{GEMINI_MODEL}`\nGemini fallback: `{', '.join(GEMINI_FALLBACK_MODELS) or 'not configured'}`\nGroq fallback: `{GROQ_MODEL if self.bot.gemini.router.groq_provider else 'not configured'}`\nLast successful model: `{self.bot.gemini.last_successful_model or 'none yet'}`\nGuilds: `{len(self.bot.guilds)}`\nActive conversations: `{await self.bot.memory.conversation_count()}`\nRequests: `{self.bot.chat.active_requests}/{MAX_CONCURRENT_REQUESTS}` active, `{self.bot.chat.total_requests}` total\nFailed requests: `{self.bot.chat.failed_requests}`\nPresence: `Online`",
             mention_author=False,
             allowed_mentions=ALLOWED_MENTIONS,
         )
