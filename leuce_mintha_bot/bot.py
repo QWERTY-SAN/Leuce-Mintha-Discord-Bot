@@ -68,6 +68,12 @@ class LeuceMinthaBot(commands.Bot):
         update_discord_state(ready=False)
         logger.warning("Disconnected from Discord Gateway; reconnecting if possible.")
 
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        update_discord_state(ready=True, user=str(self.user) if self.user else None, guild_count=len(self.guilds))
+
+    async def on_guild_remove(self, guild: discord.Guild) -> None:
+        update_discord_state(ready=True, user=str(self.user) if self.user else None, guild_count=len(self.guilds))
+
     async def on_resumed(self) -> None:
         logger.info("Discord session resumed.")
 
@@ -163,7 +169,9 @@ class LeuceMinthaBot(commands.Bot):
             async with message.channel.typing():
                 reply = await self.chat.ask(key, prompt, mode)
             await self.send_chunks(message.channel, reply, message)
+            update_runtime_state(ai_requests=self.chat.total_requests, ai_failures=self.chat.failed_requests, active_requests=self.chat.active_requests, active_conversations=await self.memory.conversation_count())
         except (GeminiError, RuntimeError) as exc:
+            update_runtime_state(ai_requests=self.chat.total_requests, ai_failures=self.chat.failed_requests, active_requests=self.chat.active_requests)
             logger.warning("Chat request failed for user %s: %s", message.author.id, exc)
             await message.reply(
                 "Leuce and Mintha couldn't answer right now. Please try again shortly.",
@@ -172,6 +180,8 @@ class LeuceMinthaBot(commands.Bot):
             )
         except discord.HTTPException:
             logger.exception("Discord failed while sending a chat response.")
+        finally:
+            update_runtime_state(active_requests=self.chat.active_requests, ai_requests=self.chat.total_requests, ai_failures=self.chat.failed_requests)
 
     async def send_chunks(self, destination: discord.abc.Messageable, text: str, reply_to: discord.Message | None = None) -> None:
         for index, chunk in enumerate(split_message(text)):
@@ -204,23 +214,7 @@ class LeuceMinthaCommands(commands.Cog):
         self.bot = bot
 
     async def _run(self, ctx: commands.Context, prompt: str, mode: str) -> None:
-        remaining = self.bot.cooldowns.consume(ctx.author.id)
-        if remaining > 0:
-            await ctx.reply(f"Please wait {remaining:.1f}s before asking again.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
-            return
-        if len(prompt) > MAX_INPUT_CHARS:
-            await ctx.reply(f"Keep your message under `{MAX_INPUT_CHARS}` characters.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
-            return
-        try:
-            async with ctx.typing():
-                reply = await self.bot.chat.ask((ctx.author.id, ctx.channel.id), prompt, mode)
-            await self.bot.send_chunks(ctx.channel, reply, ctx.message)
-        except (GeminiError, RuntimeError) as exc:
-            logger.warning("%s command failed: %s", ctx.invoked_with, exc)
-            await ctx.reply("Leuce and Mintha couldn't answer right now. Please try again shortly.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
-        except Exception:
-            logger.exception("Unexpected %s command failure", ctx.invoked_with)
-            await ctx.reply("Something went wrong while talking to Leuce and Mintha.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
+        await self.bot.handle_message_chat(ctx.message, prompt, mode)
 
     @commands.command(name="duo", aliases=("chat", "ask"))
     async def hades_command(self, ctx: commands.Context, *, prompt: str | None = None) -> None:
