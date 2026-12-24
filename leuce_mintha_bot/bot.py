@@ -11,6 +11,8 @@ from .config import (
     DISCORD_TOKEN,
     GEMINI_API_KEY,
     GEMINI_MODEL,
+    GEMINI_FALLBACK_MODELS,
+    GROQ_MODEL,
     GEMINI_THINKING_LEVEL,
     MAX_CONCURRENT_REQUESTS,
     MAX_COOLDOWN_ENTRIES,
@@ -26,7 +28,7 @@ from .config import (
 from .gemini_client import GeminiError, GeminiService
 from .memory import ConversationKey, ConversationMemory
 from .utils import CooldownManager, contains_bot_mention, split_message, strip_bot_mentions, strip_typed_name
-from .web import update_discord_state
+from .web import update_discord_state, update_runtime_state
 
 logger = logging.getLogger("leuce_mintha")
 ALLOWED_MENTIONS = discord.AllowedMentions.none()
@@ -80,8 +82,9 @@ class LeuceMinthaBot(commands.Bot):
 
     @tasks.loop(seconds=MEMORY_PRUNE_INTERVAL)
     async def maintenance_loop(self) -> None:
-        removed_memory = self.chat.prune_memory()
+        removed_memory = await self.chat.prune_memory()
         removed_cooldowns = self.cooldowns.prune(COOLDOWN_PRUNE_INTERVAL)
+        update_runtime_state(active_conversations=await self.memory.conversation_count())
         if removed_memory or removed_cooldowns:
             logger.info("Maintenance removed memory=%d cooldowns=%d", removed_memory, removed_cooldowns)
 
@@ -97,7 +100,7 @@ class LeuceMinthaBot(commands.Bot):
         if self.maintenance_loop.is_running():
             self.maintenance_loop.cancel()
         try:
-            await self.gemini.close()
+            await self.chat.close()
         except Exception:
             logger.exception("Failed to close Gemini client cleanly.")
         await super().close()
@@ -219,10 +222,10 @@ class LeuceMinthaCommands(commands.Cog):
             logger.exception("Unexpected %s command failure", ctx.invoked_with)
             await ctx.reply("Something went wrong while talking to Leuce and Mintha.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
 
-    @commands.command(name="hades", aliases=("chat", "ask", "duo"))
+    @commands.command(name="duo", aliases=("chat", "ask"))
     async def hades_command(self, ctx: commands.Context, *, prompt: str | None = None) -> None:
         if not prompt or not prompt.strip():
-            await ctx.reply(f"Usage: `{BOT_PREFIX}hades <message>`", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
+            await ctx.reply(f"Usage: `{BOT_PREFIX}duo <message>`", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
             return
         await self._run(ctx, prompt.strip(), "duo")
 
@@ -249,7 +252,7 @@ class LeuceMinthaCommands(commands.Cog):
     async def memory_command(self, ctx: commands.Context) -> None:
         key = (ctx.author.id, ctx.channel.id)
         await ctx.reply(
-            f"Memory: `{self.bot.memory.message_count(key)}` messages here. Active conversations: `{self.bot.memory.conversation_count()}`.",
+            f"Memory: `{await self.bot.memory.message_count(key)}` messages here. Active conversations: `{await self.bot.memory.conversation_count()}`.",
             mention_author=False,
             allowed_mentions=ALLOWED_MENTIONS,
         )
@@ -266,7 +269,7 @@ class LeuceMinthaCommands(commands.Cog):
             allowed_mentions=ALLOWED_MENTIONS,
         )
 
-    @commands.command(name="hadeshelp", aliases=("help",))
+    @commands.command(name="help", aliases=("commands",))
     async def help_command(self, ctx: commands.Context) -> None:
         embed = discord.Embed(
             title="Leuce & Mintha",
@@ -276,7 +279,7 @@ class LeuceMinthaCommands(commands.Cog):
         embed.add_field(
             name="Chat",
             value=(
-                f"`{BOT_PREFIX}hades <message>` — Duo\n"
+                f"`{BOT_PREFIX}duo <message>` — Duo\n"
                 f"`{BOT_PREFIX}leuce <message>` — Leuce focus\n"
                 f"`{BOT_PREFIX}mintha <message>` — Mintha focus\n"
                 f"`{BOT_PREFIX}chat <message>` — Duo alias\n"
@@ -309,7 +312,7 @@ class LeuceMinthaCommands(commands.Cog):
             await ctx.reply(f"Please wait {error.retry_after:.1f}s before asking again.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
             return
         if isinstance(error, commands.MissingRequiredArgument):
-            await ctx.reply(f"Use `{BOT_PREFIX}hadeshelp` for the command list.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
+            await ctx.reply(f"Use `{BOT_PREFIX}help` for the command list.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
             return
         logger.exception("Command error: %s", error)
         await ctx.reply("Something went wrong while handling that command.", mention_author=False, allowed_mentions=ALLOWED_MENTIONS)
