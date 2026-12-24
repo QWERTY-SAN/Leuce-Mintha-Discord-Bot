@@ -1,104 +1,93 @@
-# Leuce & Mintha Discord AI
+# Leuce & Mintha Discord Bot
 
-A modular Discord AI chatbot for Leuce and Mintha from *Aether Gazer*, powered by Gemini 3.5 Flash-Lite and designed for Render.
+A modular Discord character chatbot for Leuce and Mintha from Aether Gazer. It keeps their separate speaker modes while adopting the reliability patterns used in the Hades Discord Bot: ordered provider failover, bounded per-user/per-channel memory, operational status, and automated tests.
 
 ## Commands
 
-```text
-lm!hades <message>   Duo conversation
-lm!leuce <message>   Leuce-focused conversation
-lm!mintha <message>  Mintha-focused conversation
-lm!chat <message>    Duo alias
-lm!ask <message>     Duo alias
-lm!reset             Clear your memory in the current channel
-lm!memory            Memory information
-lm!ping              Latency
-lm!status            Bot status
-lm!hadeshelp         Help
-```
+    lm!duo <message>      Leuce and Mintha together
+    lm!leuce <message>    Leuce-focused reply
+    lm!mintha <message>   Mintha-focused reply
+    lm!chat <message>     Duo alias
+    lm!ask <message>      Duo alias
+    lm!reset              Clear your memory in this channel
+    lm!memory             Show memory counts
+    lm!ping               Discord latency
+    lm!status             Provider and runtime status
+    lm!help               Command list
 
-Aliases:
+The bot also responds to a real Discord mention, a direct message, and a reply to one of its messages. A mention without a question receives a short greeting. Message Content Intent must be enabled in the Discord Developer Portal.
 
-```text
-lm!l <message>
-lm!m <message>
-```
+## AI provider order
 
-The bot also responds to a real Discord mention, DMs, and replies to its messages. Mention-only messages such as `@Leuce & Mintha` trigger a greeting.
+1. GEMINI_MODEL — defaults to gemini-3.5-flash-lite.
+2. GEMINI_FALLBACK_MODELS — defaults to gemini-3.1-flash-lite.
+3. Groq — final fallback when GROQ_API_KEY is configured; defaults to llama-3.3-70b-versatile.
 
-## Character modes
+A missing Groq key does not prevent startup. It means the bot can use the Gemini model chain but has no third provider if Gemini is unavailable. Set GROQ_API_KEY in Render to enable the final fallback. The dashboard and lm!status show the last successful model and fallback counters.
 
-`lm!hades` / `lm!chat` / `lm!ask` use the duo.
+## Conversation and reliability
 
-`lm!leuce` makes Leuce the primary speaker.
+- Memory is separated by Discord user and channel.
+- Conversation sessions serialize turns so simultaneous messages do not reorder a chat's history.
+- Failed AI calls are not committed to memory.
+- History is bounded, expires after MEMORY_TTL_SECONDS, and is pruned periodically.
+- Requests are concurrency-limited, queued with a timeout, and protected by a per-user cooldown.
+- Bot mentions are disabled in replies to avoid accidental ping storms.
+- The local lore snapshot is source-linked and deliberately limited. It does not claim to provide live banners, current game data, or unverified character details.
 
-`lm!mintha` makes Mintha the primary speaker.
+## Runtime dashboard
 
-The conversation memory is shared by user + channel, so switching between the three modes keeps the same conversation context.
+The Render service exposes:
+- / — runtime dashboard
+- /api/status — JSON status and provider metrics
+- /health — process/liveness health check
+- /ready — Discord readiness (503 until the gateway is ready)
 
-## Discord requirements
+The dashboard displays Discord readiness, connected server count, uptime, last successful AI model, request totals, failures, active conversations, and Gemini/Groq fallback counts. It does not display message contents, user IDs, or API keys.
 
-Because this bot intentionally uses `lm!` prefix commands and reads normal guild message text, **Message Content Intent must be enabled** in the Discord Developer Portal.
+## Local setup
 
-Bot permissions needed:
+Use Python 3.12.10 or another compatible Python 3.12 release.
 
-- View Channels
-- Send Messages
-- Embed Links
-- Read Message History
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+    python -m pip install -r requirements.txt
 
-## Render
+Copy .env.example to .env, then set DISCORD_TOKEN and GEMINI_API_KEY. GROQ_API_KEY is optional but recommended for a final fallback. Never commit real credentials.
 
-```text
-Build Command: pip install -r requirements.txt
-Start Command: python main.py
-Health Check Path: /health
-Auto Deploy: On Commit
-```
+Start the bot with:
 
-`render.yaml` is configured with `autoDeployTrigger: commit` for the `main` branch.
+    python main.py
 
-The bot exposes:
+## Render deployment
 
-```text
-/health   process/liveness endpoint
-/ready    Discord-readiness endpoint
-```
+The repository includes render.yaml for a free Render web service. Configure the required DISCORD_TOKEN and GEMINI_API_KEY secrets in Render. Add GROQ_API_KEY to enable Groq failover. The service uses /health for its health check and deploys after GitHub checks pass.
 
-## Environment
+Build command: pip install -r requirements.txt
+Start command: python main.py
 
-Keep real secrets out of Git:
+## Tests
 
-```env
-DISCORD_TOKEN=...
-GEMINI_API_KEY=...
-```
+    python -m pip install -r requirements.txt pytest
+    python -m compileall -q .
+    python -m pytest -q tests/unit
 
-The default model is `gemini-3.5-flash-lite` and default thinking level is `low`.
+GitHub Actions runs compilation and unit tests on pushes and pull requests targeting main.
 
-## Architecture
+## Project structure
 
-```text
-main.py
-└── leuce_mintha_bot/
-    ├── bot.py
-    ├── chat.py
-    ├── config.py
-    ├── gemini_client.py
-    ├── memory.py
-    ├── persona.py
-    ├── utils.py
-    └── web.py
-```
+    main.py
+    leuce_mintha_bot/
+    ├── ai/providers/       Gemini, Groq, and ordered provider router
+    ├── knowledge/          Source-tracked duo lore snapshot
+    ├── static/             Runtime dashboard assets
+    ├── bot.py              Discord lifecycle, events, and commands
+    ├── chat.py             Queueing and turn orchestration
+    ├── config.py           Validated runtime settings
+    ├── gemini_client.py    Prompt construction and provider entry point
+    ├── memory.py           Bounded asynchronous conversation memory
+    ├── persona.py          Duo and individual speaker instructions
+    ├── utils.py            Cooldowns, mention handling, message splitting
+    └── web.py              Dashboard, health, and status endpoints
 
-There is one active architecture. Do not keep a second duplicate root-level bot implementation in the repository.
-
-## Update
-
-```powershell
-git add .
-git commit -m "Improve Leuce and Mintha chatbot"
-git push origin main
-```
-
-Render should deploy the new commit automatically when Auto-Deploy is set to On Commit.
+    tests/unit/             Provider, memory, lore, persona, and utility tests

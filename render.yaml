@@ -4,19 +4,41 @@ services:
     runtime: python
     plan: free
     branch: main
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - leuce_mintha_bot/**
+        - tests/**
+        - main.py
+        - requirements.txt
+        - render.yaml
+        - .python-version
+        - .github/workflows/**
+    healthCheckPath: /health
     buildCommand: pip install -r requirements.txt
     startCommand: python main.py
-    healthCheckPath: /health
-    autoDeployTrigger: commit
     envVars:
+      - key: WEB_HOST
+        value: 0.0.0.0
       - key: DISCORD_TOKEN
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Optional final provider; configure in Render to enable Groq failover.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_MODEL_TIMEOUT_SECONDS
+        value: "20"
+      - key: GEMINI_THINKING_LEVEL
+        value: minimal
       - key: BOT_PREFIX
-        value: lm!
+        value: "lm!"
       - key: MAX_HISTORY
         value: "16"
       - key: MAX_OUTPUT_TOKENS
@@ -31,6 +53,8 @@ services:
         value: "20"
       - key: REQUEST_TIMEOUT
         value: "45"
+      - key: MAX_RETRIES
+        value: "2"
       - key: MEMORY_TTL_SECONDS
         value: "21600"
       - key: MAX_CONVERSATIONS
@@ -41,5 +65,3 @@ services:
         value: "3600"
       - key: MAX_COOLDOWN_ENTRIES
         value: "5000"
-      - key: GEMINI_THINKING_LEVEL
-        value: low

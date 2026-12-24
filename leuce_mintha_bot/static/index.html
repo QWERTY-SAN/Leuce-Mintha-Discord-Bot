@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Leuce &amp; Mintha — Runtime</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">L<span>&amp;</span>M</span><div><p class="eyebrow">AETHER GAZER · DISCORD AI</p><h1>Leuce &amp; Mintha</h1></div></div>
+      <div class="live"><span id="status-dot" class="dot"></span><span id="service-status">Connecting</span><span class="muted" id="last-updated">—</span></div>
+    </header>
+    <section class="hero">
+      <div><p class="eyebrow">SERVICE OVERVIEW</p><h2>Two voices. One service.</h2><p class="sub">Operational health and AI provider status. Conversation contents and secrets are never shown here.</p></div>
+      <div class="hero-stat"><span class="muted">UPTIME</span><strong id="uptime">—</strong></div>
+    </section>
+    <section class="grid">
+      <article class="panel"><div class="panel-head"><h3>Discord gateway</h3><span class="pill" id="discord-pill">Starting</span></div><strong class="large" id="discord-user">Waiting for Discord</strong><p class="muted"><span id="guild-count">0</span> connected servers</p></article>
+      <article class="panel"><div class="panel-head"><h3>AI provider</h3><span class="pill" id="provider-pill">Not used yet</span></div><strong class="large" id="selected-model">No successful request</strong><p class="muted">Primary: <span id="primary-model">—</span></p></article>
+      <article class="panel"><div class="panel-head"><h3>Request metrics</h3><span class="pill">Runtime</span></div><div class="metric-row"><span>Total requests</span><strong id="requests">0</strong></div><div class="metric-row"><span>Failed requests</span><strong id="failures">0</strong></div><div class="metric-row"><span>Active now</span><strong id="active">0</strong></div></article>
+      <article class="panel"><div class="panel-head"><h3>Failover</h3><span class="pill">Automatic</span></div><div class="metric-row"><span>Gemini fallback successes</span><strong id="gemini-fallbacks">0</strong></div><div class="metric-row"><span>Groq fallback successes</span><strong id="groq-fallbacks">0</strong></div><p class="muted" id="fallback-chain">Gemini primary → Gemini fallback → Groq</p></article>
+    </section>
+    <section class="panel memory-panel"><div class="panel-head"><h3>Conversation memory</h3><span class="pill">In-memory · temporary</span></div><div class="metric-row"><span>Active conversations</span><strong id="conversations">0</strong></div><p class="muted">Memory is separated by Discord user and channel, expires automatically, and is cleared when the process restarts.</p></section>
+    <footer><span>Leuce &amp; Mintha · Fan-made Aether Gazer project</span><span id="error" class="error" hidden></span></footer>
+  </main>
+</body>
+</html>
