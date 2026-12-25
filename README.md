@@ -45,19 +45,52 @@ The Render service exposes:
 
 The dashboard displays Discord readiness, connected server count, uptime, last successful AI model, request totals, failures, active conversations, and Gemini/Groq fallback counts. It does not display message contents, user IDs, or API keys.
 
-## Local setup
+## Run locally on Windows
 
-Use Python 3.12.10 or another compatible Python 3.12 release.
+**The easiest method is to double-click `run_local.bat`.** It will:
 
-    python -m venv .venv
+1. Find Python 3.12.
+2. Create the `.venv` virtual environment if needed.
+3. Install the dependencies from `requirements.txt`.
+4. Create `.env` from `.env.example` if it does not exist.
+5. Open `.env` so you can enter your Discord bot token and Gemini API key.
+6. Start the bot and its local dashboard.
+
+`GROQ_API_KEY` is optional. Add it to `.env` to enable Groq as the final AI fallback. Do not share or commit `.env`.
+
+The local dashboard will be available at:
+
+    http://127.0.0.1:10000/
+
+Health endpoint:
+
+    http://127.0.0.1:10000/health
+
+To stop the bot, press `Ctrl+C` in the launcher window.
+
+### Manual Windows setup
+
+Use Python 3.12:
+
+    py -3.12 -m venv .venv
     .venv\Scripts\Activate.ps1
     python -m pip install -r requirements.txt
-
-Copy .env.example to .env, then set DISCORD_TOKEN and GEMINI_API_KEY. GROQ_API_KEY is optional but recommended for a final fallback. Never commit real credentials.
-
-Start the bot with:
-
+    Copy-Item .env.example .env
+    notepad .env
     python main.py
+
+Enter `DISCORD_TOKEN` and `GEMINI_API_KEY` in `.env` before running `python main.py`.
+
+### Local setup on macOS or Linux
+
+    python3.12 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+    cp .env.example .env
+    # Edit .env and set DISCORD_TOKEN and GEMINI_API_KEY.
+    python main.py
+
+The dashboard binds to `127.0.0.1` locally by default. Render sets `WEB_HOST=0.0.0.0` through `render.yaml`, so the local-only setting does not affect deployment.
 
 ## Render deployment
 

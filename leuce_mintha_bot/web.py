@@ -39,7 +39,10 @@ def health(): return jsonify({"status":"ok",**_snapshot()}),200
 def ready():
     state=_snapshot(); ready_now=bool(state["ready"])
     return jsonify({"status":"ready" if ready_now else "not-ready",**state}),200 if ready_now else 503
+def _default_web_host()->str:
+    return "0.0.0.0" if os.getenv("RENDER") else "127.0.0.1"
 def start_web_server()->threading.Thread:
-    thread=threading.Thread(target=lambda:app.run(host=os.getenv("WEB_HOST","0.0.0.0"),port=SETTINGS.port,debug=False,use_reloader=False,threaded=True),name="leuce-mintha-web",daemon=True)
+    host=os.getenv("WEB_HOST",_default_web_host())
+    thread=threading.Thread(target=lambda:app.run(host=host,port=SETTINGS.port,debug=False,use_reloader=False,threaded=True),name="leuce-mintha-web",daemon=True)
     thread.start()
     return thread
